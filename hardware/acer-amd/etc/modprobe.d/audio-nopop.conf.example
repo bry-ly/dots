@@ -1,0 +1,13 @@
+# Optional system-level audio pop hardening for Acer Aspire A315-44P
+# (Realtek ALC256 + AMD ACP3x PDM DMIC).
+#
+# Install with:
+#   sudo cp audio-nopop.conf.example /etc/modprobe.d/audio-nopop.conf
+#   # Also recommended: sudo pacman -S rtkit && sudo systemctl enable --now rtkit-daemon
+#   # Then reboot.
+
+# Disable HDA codec power-save pops on first sound
+options snd_hda_intel power_save=0 power_save_controller=N
+
+# Give the digital mic 200ms to settle before streaming samples
+options snd_soc_dmic wakeup_delay=200
