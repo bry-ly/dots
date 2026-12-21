@@ -1,0 +1,72 @@
+#!/bin/sh
+# =====================================================================
+# matugen-apps-toggle — flip per-app matugen integrations on/off and
+# re-theme immediately. Called by the fuzzel "Matugen integrations"
+# menu, or directly:  matugen-apps-toggle <name>   (cycles on<->off)
+#                     matugen-apps-toggle --on|--off <name>...
+#                     matugen-apps-toggle --list
+# State lives in ~/.config/matugen/apps-enabled.conf ("name = off").
+# =====================================================================
+set -eu
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/matugen/apps-enabled.conf"
+[ -f "$CONF" ] || { notify-send -u critical "matugen" "missing $CONF" 2>/dev/null || echo "missing $CONF"; exit 1; }
+
+state_of() { # current on/off of one integration (empty if unlisted)
+  awk -F= -v name="$1" '
+    /^[[:space:]]*#/ || !/=/ { next }
+    {
+      k = $1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+      if (k == name) {
+        v = $2; gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
+        print tolower(v)
+        exit
+      }
+    }' "$CONF"
+}
+
+set_line() { # name value — rewrite just that integration's line
+  awk -v name="$1" -v val="$2" '
+    BEGIN { FS = "=" }
+    {
+      k = $1; gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+      if ($0 ~ /=/ && $0 !~ /^[[:space:]]*#/ && k == name) print name " = " val
+      else print
+    }' "$CONF" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+}
+
+usage() { echo "usage: matugen-apps-toggle [--on|--off] <name>... | --list" >&2; exit 64; }
+
+[ $# -ge 1 ] || usage
+case "$1" in
+  --list|-l) grep -E '^[a-zA-Z0-9_-]+[[:space:]]*=' "$CONF"; exit 0 ;;
+  --on|-e)   action=on;  shift ;;
+  --off|-d)  action=off; shift ;;
+  --help|-h) usage ;;
+  *)         action=cycle ;;
+esac
+
+changed=0
+for name in "$@"; do
+  cur=$(state_of "$name")
+  if [ -z "$cur" ]; then
+    # Unlisted integrations default to ON, so a cycle means turning it off.
+    [ "$action" = cycle ] && { printf '%s = off\n' "$name" >> "$CONF"; changed=1
+      notify-send -t 2500 "matugen integrations" "$name: OFF (added)" 2>/dev/null || true; continue
+    } || { printf '%s = %s\n' "$name" "$action" >> "$CONF"; changed=1; continue; }
+  fi
+  case "$action" in
+    on)   want=on ;;
+    off)  want=off ;;
+    cycle) [ "$cur" = off ] && want=on || want=off ;;
+  esac
+  [ "$want" != "$cur" ] || { continue; }
+  set_line "$name" "$want"
+  changed=$((changed + 1))
+  notify-send -t 2500 "matugen integrations" "$name: $want" 2>/dev/null || true
+done
+
+[ "$changed" -gt 0 ] || exit 0
+# Re-theme right away so the flip is visible without waiting for the
+# next wallpaper change.
+~/.local/bin/matugen-refresh.sh

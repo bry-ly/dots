@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# switch-shell — toggle between Atoll and Tide-island
+# Usage: switch-shell [atoll|tide-island|toggle]
+
+set -euo pipefail
+
+ATOLL_LAUNCHER="$HOME/.local/share/quickshell/atoll/launch.sh"
+TIDE_SERVICE="tide-island.service"
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/.shell-mode"
+
+get_current() {
+    if [[ -f "$STATE_FILE" ]]; then
+        cat "$STATE_FILE"
+    else
+        # Default: check what's running
+        if systemctl --user is-active --quiet "$TIDE_SERVICE" 2>/dev/null; then
+            echo "tide-island"
+        else
+            echo "atoll"
+        fi
+    fi
+}
+
+start_atoll() {
+    echo "Switching to Atoll..."
+    # Stop Tide-island
+    systemctl --user stop "$TIDE_SERVICE" 2>/dev/null || true
+    pkill -f "quickshell.*tide" 2>/dev/null || true
+    sleep 0.5
+
+    # Start Atoll
+    if ! pgrep -f "quickshell.*atoll" >/dev/null 2>&1; then
+        "$ATOLL_LAUNCHER" -d &
+        disown
+    fi
+
+    echo "atoll" > "$STATE_FILE"
+    notify-send -u low "Shell Switched" "Now using Atoll"
+}
+
+start_tide() {
+    echo "Switching to Tide-island..."
+    # Stop Atoll
+    pkill -f "quickshell.*atoll" 2>/dev/null || true
+    sleep 0.5
+
+    # Start Tide-island
+    systemctl --user start "$TIDE_SERVICE" 2>/dev/null || true
+
+    echo "tide-island" > "$STATE_FILE"
+    notify-send -u low "Shell Switched" "Now using Tide-island"
+}
+
+toggle() {
+    local current
+    current=$(get_current)
+    if [[ "$current" == "tide-island" ]]; then
+        start_atoll
+    else
+        start_tide
+    fi
+}
+
+case "${1:-toggle}" in
+    atoll|ukisma)
+        start_atoll
+        ;;
+    tide|tide-island)
+        start_tide
+        ;;
+    toggle)
+        toggle
+        ;;
+    status)
+        get_current
+        ;;
+    *)
+        echo "Usage: $0 [atoll|tide-island|toggle|status]"
+        exit 1
+        ;;
+esac

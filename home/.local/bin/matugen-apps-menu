@@ -1,0 +1,17 @@
+#!/bin/sh
+# matugen-apps-menu — quickshell-based toggle menu for matugen integrations.
+# Toggle: if already open, close it; otherwise launch.
+# (Only target quickshell processes to avoid self-matching this script.)
+running_qs() {
+    for pid in $(pgrep -x quickshell 2>/dev/null); do
+        if grep -qa "matugen-menu" /proc/$pid/cmdline 2>/dev/null; then
+            echo "$pid"
+        fi
+    done
+}
+pids="$(running_qs)"
+if [ -n "$pids" ]; then
+    for pid in $pids; do kill "$pid" 2>/dev/null; done
+    exit 0
+fi
+exec quickshell -c matugen-menu -n >/dev/null 2>&1

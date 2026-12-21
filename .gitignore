@@ -1,0 +1,41 @@
+# Secrets & credentials (NEVER track)
+*secret*
+*secrets*
+*.key
+*.pem
+*.p12
+*.env
+.env.*
+tokenharbor*
+local-secrets.fish
+credentials.json
+auth.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.bak
+*.bak.*
+*.backup
+*.old
+*.tmp
+*.orig
+
+# Logs, locks & runtime state
+*.log
+*.lock
+__pycache__/
+*.pyc
+.vscode/
+.luarc.json
+
+# Caches & app state
+Cache/
+GPUCache/
+Code Cache/
+CachedData/
+ShaderCache/
+node_modules/

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# appimage-dedupe: keep only the newest AppImage per app in ~/Applications,
+# removing older versions plus their AppImageLauncher desktop entries and icons.
+# Usage: appimage-dedupe          (dry run)
+#        appimage-dedupe --apply  (actually delete)
+set -euo pipefail
+
+APPLY=0
+[[ "${1:-}" == "--apply" ]] && APPLY=1
+APPS="$HOME/Applications"
+DESKTOP="$HOME/.local/share/applications"
+ICONS="$HOME/.local/share/icons"
+LOG="$HOME/.local/state/appimage-dedupe.log"
+mkdir -p "$(dirname "$LOG")"
+RUN_HEADER=0
+CHANGED=0
+log() { echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+log_change() {
+  if [[ $RUN_HEADER == 0 ]]; then
+    [[ $APPLY == 1 ]] && log "== run (apply) ==" || log "== run (dry-run) =="
+    RUN_HEADER=1
+  fi
+  CHANGED=1
+  log "$*"
+}
+
+declare -A newest
+old=()
+shopt -s nullglob
+for f in "$APPS"/*.AppImage; do
+  name=$(basename "$f" .AppImage)
+  base="${name%_*}"
+  fam=""
+  IFS='-' read -ra segs <<< "$base"
+  for s in "${segs[@]}"; do
+    [[ "$s" =~ ^[0-9] ]] && break
+    fam+="${fam:+-}$s"
+  done
+  [[ -z "$fam" ]] && fam="$base"
+  kept="${newest[$fam]:-}"
+  if [[ -z "$kept" || "$f" -nt "$kept" ]]; then
+    [[ -n "$kept" ]] && old+=("$kept")
+    newest[$fam]="$f"
+  else
+    old+=("$f")
+  fi
+done
+
+for f in "${old[@]:-}"; do
+  [[ -z "$f" ]] && continue
+  log_change "old version: $f"
+  while IFS= read -r d; do
+    id=$(sed -n 's/^X-AppImage-Identifier=//p' "$d" | head -1)
+    log_change "  removing entry $(basename "$d")"
+    if [[ $APPLY == 1 ]]; then
+      rm -f "$d"
+      [[ -n "$id" ]] && find "$ICONS" -iname "*${id}*" -delete 2>/dev/null || true
+    fi
+  done < <(grep -l -F -- "$f" "$DESKTOP"/*.desktop 2>/dev/null || true)
+  if [[ $APPLY == 1 ]]; then rm -f "$f"; else log_change "  would delete $f"; fi
+done
+
+# Drop "(1)"/"(2)" suffixes from the surviving launchers when the plain name is free.
+for fam in "${!newest[@]}"; do
+  f="${newest[$fam]}"
+  for d in "$DESKTOP"/*.desktop; do
+    if ! grep -qF -- "Exec=$f" "$d" 2>/dev/null \
+       && ! grep -qF -- "Exec=\"$f\"" "$d" 2>/dev/null; then
+      continue
+    fi
+    cur=$(sed -n 's/^Name=//p' "$d" | head -1)
+    plain=$(sed -E 's/ \([0-9]+\)$//' <<< "$cur")
+    [[ "$cur" == "$plain" ]] && continue
+    if grep -h '^Name=' "$DESKTOP"/*.desktop | grep -qxF "Name=$plain"; then
+      log_change "keeping '$cur' (name '$plain' already taken)"
+    else
+      log_change "rename '$cur' -> '$plain' in $(basename "$d")"
+      [[ $APPLY == 1 ]] && sed -i -E "s/^Name=.* \([0-9]+\)$/Name=$plain/" "$d"
+    fi
+  done
+done
+
+if [[ $CHANGED == 1 ]]; then
+  [[ $APPLY == 1 ]] && update-desktop-database "$DESKTOP" 2>/dev/null || true
+  log "done"
+fi

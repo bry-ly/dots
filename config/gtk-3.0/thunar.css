@@ -1,0 +1,4 @@
+/* Placeholder for Thunar-specific CSS. The matugen gtk3 template imports this
+   file unconditionally; without it GTK 3 logs a parse error and can discard
+   the generated gtk.css. Thunar is not installed here, so this stays empty.
+   If you install Thunar later, put its overrides in this file. */

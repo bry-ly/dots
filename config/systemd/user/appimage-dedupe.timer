@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily AppImage dedupe
+
+[Timer]
+OnStartupSec=2min
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

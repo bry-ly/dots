@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep only the newest AppImage per app
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/appimage-dedupe --apply

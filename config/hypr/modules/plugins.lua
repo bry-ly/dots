@@ -1,0 +1,2 @@
+-- Hyprland plugins.
+-- No plugins are currently loaded.

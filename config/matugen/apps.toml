@@ -1,0 +1,113 @@
+[config]
+
+# Ryoku Arch Matugen App Templates
+# Configured and toggled via Ryoku Settings (Hub) -> Appearance -> Matugen
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk3-colors.css"
+output_path = "~/.config/gtk-3.0/gtk.css"
+
+# GTK 4 and GTK 3 read separate inputs: libadwaita 1.6+ recolours its widgets
+# from CSS custom properties (:root) that GTK 3 cannot parse, so the GTK 4
+# template leads with those and GTK 3 keeps the @define-color form it can read.
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk4-colors.css"
+output_path = "~/.config/gtk-4.0/gtk.css"
+
+# Foot terminal: foot.ini includes the rendered file, so every new foot
+# window follows the wallpaper palette. SIGUSR1 makes open windows reload the
+# config too; touch foot.ini so the included file is re-parsed.
+[templates.foot]
+input_path = "~/.config/matugen/templates/foot-colors.ini"
+output_path = "~/.config/foot/foot-colors.ini"
+post_hook = """
+  pkill -SIGUSR1 foot || true
+  ln -nfs "$HOME/.config/matugen/generated/foot-colors.ini" "$HOME/.config/foot/foot-colors.ini"
+  touch "$HOME/.config/foot/foot.ini" || true
+"""
+
+# Fuzzel launcher. No include directive exists, so the rendered file IS the
+# whole config (launcher settings + palette); edits made directly to
+# fuzzel.ini are overwritten on the next wallpaper refresh.
+[templates.fuzzel]
+input_path = "~/.config/matugen/templates/fuzzel.ini"
+output_path = "~/.config/fuzzel/fuzzel.ini"
+
+[templates.equibop]
+input_path = "~/.config/matugen/templates/discord.css"
+output_path = "~/.config/equibop/themes/matugen.css"
+
+[templates.zed]
+input_path = "~/.config/matugen/templates/zed.json"
+output_path = "~/.config/zed/themes/matugen.json"
+
+[templates.telegram]
+input_path = "~/.config/matugen/templates/telegram.tdesktop-theme"
+output_path = "~/.local/share/TelegramDesktop/tdata/matugen.tdesktop-theme"
+
+# cava renders from config.toml (core, always on) into its themes dir; the main
+# config selects it via `theme = 'matugen'`. It must NOT output to
+# ~/.config/cava/config directly -- that clobbers the [general]/[input]/
+# [output]/[smoothing]/[eq] sections with a bare [color] block.
+
+# ghostty/config is the user's own file; matugen writes only the palette to a
+# sibling the config includes (`config-file = matugen-colors`), so a retint never
+# clobbers it -- the same split kitty uses with current-theme.conf.
+[templates.ghostty]
+input_path = "~/.config/matugen/templates/ghostty.conf"
+output_path = "~/.config/ghostty/matugen-colors"
+
+# Papirus ships a fixed set of named folder tints, so a raw hex from the
+# wallpaper has to be snapped to the nearest name. colors_to_compare +
+# compare_to do that inside matugen and expose the winner as
+# {{ closest_color }}; the hook then applies it with -C (the old -c flag does
+# not exist, so this hook had been failing silently on every run).
+[templates.papirus]
+input_path = "~/.config/matugen/templates/papirus-color"
+output_path = "~/.cache/matugen/papirus-color"
+colors_to_compare = [
+    { name = "black",      color = "#4f4f4f" },
+    { name = "blue",       color = "#5294e2" },
+    { name = "bluegrey",   color = "#607d8b" },
+    { name = "brown",      color = "#ae8e6c" },
+    { name = "carmine",    color = "#a30002" },
+    { name = "cyan",       color = "#00bcd4" },
+    { name = "darkcyan",   color = "#45abb7" },
+    { name = "deeporange", color = "#eb6637" },
+    { name = "green",      color = "#87b158" },
+    { name = "grey",       color = "#8e8e8e" },
+    { name = "indigo",     color = "#5c6bc0" },
+    { name = "magenta",    color = "#ca71df" },
+    { name = "nordic",     color = "#81a1c1" },
+    { name = "orange",     color = "#ee923a" },
+    { name = "palebrown",  color = "#d1bfae" },
+    { name = "paleorange", color = "#eeca8f" },
+    { name = "pink",       color = "#f06292" },
+    { name = "red",        color = "#e25252" },
+    { name = "teal",       color = "#16a085" },
+    { name = "violet",     color = "#7e57c2" },
+    { name = "white",      color = "#e4e4e4" },
+    { name = "yaru",       color = "#676767" },
+    { name = "yellow",     color = "#f9bd30" },
+]
+compare_to = "{{ colors.primary.default.hex }}"
+index = 1
+# matugen-folder-refresh rebuilds a user-level Papirus-Matugen icon theme
+# (no sudo/pkexec) and toggles the icon theme, which fires
+# GtkIconTheme::changed so already-open GTK apps (Nautilus, file choosers)
+# actually repaint instead of keeping the old colour until restart.
+post_hook = "$HOME/.local/bin/matugen-folder-refresh {{ closest_color }} || true"
+
+[templates.fish]
+input_path = "~/.config/matugen/templates/colors.fish"
+output_path = "~/.config/fish/conf.d/matugen-colors.fish"
+
+[templates.obsidian]
+input_path = "~/.config/matugen/templates/obsidian.css"
+output_path = "~/.config/matugen/generated/obsidian.css"
+
+# Hyprtoolkit palette for any hyprtoolkit app. The polkit prompt is drawn by
+# the standalone Quickshell agent at ~/.config/quickshell/polkit, not hyprpolkitagent.
+[templates.hyprtoolkit]
+input_path = "~/.config/matugen/templates/hyprtoolkit.conf"
+output_path = "~/.config/hypr/hyprtoolkit.conf"

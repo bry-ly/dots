@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Recolour Papirus folder icons from the matugen palette — no sudo/pkexec.
+#
+# Builds a small overlay icon theme in ~/.local/share/icons/Papirus-Matugen
+# that inherits Papirus-Dark and symlinks every coloured folder/user icon to
+# the chosen colour variant in the system theme. GTK searches XDG data dirs
+# first, so the overlay wins without touching /usr/share.
+set -uo pipefail
+
+color="${1:-blue}"
+SRC="/usr/share/icons/Papirus"
+BASE="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Papirus-Matugen"
+ALT="${BASE}-Alt"
+STAMP="$BASE/.last-color"
+
+# Papirus ships fixed colour variants; fall back to blue for unknown names.
+if [ ! -f "$SRC/48x48/places/folder-$color.svg" ]; then
+    color=blue
+fi
+
+last_color=""
+[ -f "$STAMP" ] && IFS= read -r last_color < "$STAMP" || true
+
+# Skip rebuilding thousands of symlinks when the snapped colour is unchanged.
+if [ "$last_color" = "$color" ] \
+   && [ -d "$BASE/48x48/places" ] \
+   && [ -d "$ALT/48x48/places" ]; then
+    current="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")"
+    if [ "$current" != "Papirus-Matugen" ]; then
+        gsettings set org.gnome.desktop.interface icon-theme Papirus-Matugen 2>/dev/null || true
+    fi
+    exit 0
+fi
+
+# Single Python pass replaces per-icon readlink/sed/ln subshells (~1,200+ icons).
+python3 - "$SRC" "$BASE" "$ALT" "$color" <<'PY'
+import os, pathlib, re, sys
+
+src_root, base_root, alt_root = (pathlib.Path(p) for p in sys.argv[1:4])
+color = sys.argv[4]
+sizes = (16, 22, 24, 32, 48, 64)
+palette = (
+    r"black|blue|bluegrey|brown|carmine|cyan|darkcyan|deeporange|green|grey|"
+    r"indigo|magenta|nordic|orange|palebrown|paleorange|pink|red|teal|violet|"
+    r"white|yaru|yellow"
+)
+pat = re.compile(rf"-({palette})([.-])")
+
+def index_theme(name: str, comment: str, follows_scheme: bool) -> str:
+    dirs = ",".join(f"{s}x{s}/places" for s in sizes)
+    lines = [
+        "[Icon Theme]",
+        f"Name={name}",
+        f"Comment={comment}",
+        "Inherits=Papirus-Dark,Papirus,hicolor",
+        "Example=folder",
+    ]
+    if follows_scheme:
+        lines.append("FollowsColorScheme=true")
+    lines.append(f"Directories={dirs}")
+    lines.append("")
+    for s in sizes:
+        lines.extend([
+            f"[{s}x{s}/places]",
+            "Context=Places",
+            "Type=Fixed",
+            f"Size={s}",
+            "",
+        ])
+    return "\n".join(lines) + "\n"
+
+base_root.mkdir(parents=True, exist_ok=True)
+(base_root / "index.theme").write_text(
+    index_theme("Papirus-Matugen", "Papirus folder colours from matugen", True)
+)
+
+for s in sizes:
+    srcdir = src_root / f"{s}x{s}" / "places"
+    if not srcdir.is_dir():
+        continue
+    destdir = base_root / f"{s}x{s}" / "places"
+    destdir.mkdir(parents=True, exist_ok=True)
+
+    wanted: dict[str, str] = {}
+    with os.scandir(srcdir) as it:
+        for entry in it:
+            if not entry.name.endswith(".svg") or not entry.is_symlink():
+                continue
+            try:
+                target = os.path.realpath(entry.path)
+            except OSError:
+                continue
+            newtarget = pat.sub(rf"-{color}\2", target)
+            if newtarget != target and os.path.isfile(newtarget):
+                wanted[entry.name] = newtarget
+
+    with os.scandir(destdir) as it:
+        for entry in it:
+            if entry.is_symlink():
+                if entry.name not in wanted:
+                    os.unlink(entry.path)
+                elif os.readlink(entry.path) != wanted[entry.name]:
+                    os.unlink(entry.path)
+                else:
+                    del wanted[entry.name]
+
+    for name, target in wanted.items():
+        os.symlink(target, destdir / name)
+
+# Alias theme with identical appearance to trigger GtkIconTheme::changed cleanly.
+alt_root.mkdir(parents=True, exist_ok=True)
+(alt_root / "index.theme").write_text(
+    index_theme(
+        "Papirus-Matugen-Alt",
+        "Alias of Papirus-Matugen — identical appearance, used to trigger GTK icon reload",
+        False,
+    )
+)
+for s in sizes:
+    alt_size = alt_root / f"{s}x{s}"
+    alt_size.mkdir(parents=True, exist_ok=True)
+    link_path = alt_size / "places"
+    target = str(base_root / f"{s}x{s}" / "places")
+    if not link_path.is_symlink() or os.readlink(link_path) != target:
+        if link_path.is_symlink() or link_path.exists():
+            os.unlink(link_path)
+        os.symlink(target, link_path)
+
+(base_root / ".last-color").write_text(color + "\n")
+PY
+
+gtk-update-icon-cache -qf "$BASE" 2>/dev/null || true
+
+# Fire GtkIconTheme::changed so already-open GTK apps actually repaint.
+current="$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")"
+if [ "$current" != "Papirus-Matugen" ]; then
+    gsettings set org.gnome.desktop.interface icon-theme Papirus-Matugen 2>/dev/null || true
+else
+    gsettings set org.gnome.desktop.interface icon-theme Papirus-Matugen-Alt 2>/dev/null || true
+    sleep 0.2
+    gsettings set org.gnome.desktop.interface icon-theme Papirus-Matugen 2>/dev/null || true
+fi

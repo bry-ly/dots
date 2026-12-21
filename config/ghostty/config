@@ -1,0 +1,72 @@
+
+# Font
+font-family = "JetBrainsMono Nerd Font"
+font-style = Regular
+font-size = 12
+
+# Colors: read matugen's rendered Ghostty palette (background, foreground,
+# cursor, selection and 16 ANSI slots). This is the same source Foot uses, so
+# Ghostty tracks the wallpaper and matches the rest of the desktop. matugen
+# writes ~/.config/ghostty/matugen-colors on every wallpaper change; a
+# `reload-config` D-Bus call recolours running windows live.
+#
+# Keep this user config authoritative for window/keyboard/opacity behavior.
+# Colors set directly in this file would override the included palette.
+config-file = matugen-colors
+
+# Window
+# Tells GTK to derive the window's light/dark variant from the terminal's own
+# bg/fg (provided by matugen) instead of the system theme. Linux only.
+window-theme = ghostty
+window-padding-x = 14
+window-padding-y = 14
+confirm-close-surface=false
+resize-overlay = never
+gtk-toolbar-style = flat
+
+# Transparency
+# Keep the frosted-glass look, but use a mostly opaque background so the
+# wallpaper no longer competes with terminal text. matugen supplies the
+# background color and updates it with the wallpaper theme.
+#
+# Ghostty 1.4.0 enables Wayland blur via `ext-background-effect-v1`, which
+# Hyprland 0.57.2 supports. Actual blur radius/passes come from Hyprland's
+# `decoration.blur` settings (~/.config/hypr/variables.lua).
+background-opacity = 0.85
+background-blur = true
+# Let programs that paint an explicit cell background (fzf previews, coloured
+# `ls`, etc.) respect the opacity too — otherwise they render as opaque blocks
+# floating in an otherwise transparent window. Your nvim is already
+# `transparent = true`, so it is unaffected either way.
+background-opacity-cells = true
+
+# Cursor styling
+cursor-style = "bar"
+cursor-style-blink = false
+
+# Cursor styling + SSH session terminfo
+# (all shell integration options must be passed together)
+shell-integration-features = no-cursor,ssh-env
+
+# Keyboard bindings
+keybind = shift+insert=paste_from_clipboard
+keybind = control+insert=copy_to_clipboard
+# Send Shift+Enter as CSI-u so TUIs can distinguish it from Enter.
+keybind = shift+enter=csi:13;2u
+# Legacy encoding sends Alt+Shift+Enter the same as Alt+Enter; send CSI-u so tmux can match M-S-Enter.
+keybind = alt+shift+enter=csi:13;4u
+keybind = super+control+shift+alt+arrow_down=resize_split:down,100
+keybind = super+control+shift+alt+arrow_up=resize_split:up,100
+keybind = super+control+shift+alt+arrow_left=resize_split:left,100
+keybind = super+control+shift+alt+arrow_right=resize_split:right,100
+
+# Slowdown mouse scrolling
+mouse-scroll-multiplier = 0.95
+
+# Fix general slowness on hyprland (https://github.com/ghostty-org/ghostty/discussions/3224)
+async-backend = epoll
+
+# Keep the GTK app warm after the last window closes so new windows come from
+# the resident instance over D-Bus instead of paying GTK/icon-theme startup
+# again. Used together with app-com.mitchellh.ghostty.service (enabled at login).
+quit-after-last-window-closed-delay = 5m

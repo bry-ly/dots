@@ -1,0 +1,11 @@
+-- -----------------------------------------------------
+-- Animations
+-- name "Off"
+-- Disables all animations for max performance / troubleshooting.
+-- Source: mylinuxforwork/dotfiles disabled.lua
+-- Select "Default (None)" in launcher to revert to Caelestia base.
+-- -----------------------------------------------------
+
+-- animations.enabled = false is set by the loader for this preset (see
+-- modules/animations.lua). This file must keep existing: the loader probes for
+-- it before requiring, and falls back to "m3" if it is missing.

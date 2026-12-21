@@ -1,0 +1,15 @@
+# Re-render matugen templates whenever a watched wallpaper source changes.
+# Atoll writes its current wallpaper inside its state directory
+# (~/.local/state/atoll/wallpaper); the old ukishima path no longer exists.
+# Enable with: systemctl --user enable --now matugen-refresh.path
+[Unit]
+Description=Watch wallpaper sources for matugen refresh
+
+[Path]
+PathChanged=%h/.local/state/atoll/wallpaper
+# Also refresh when the standalone current_wallpaper.jpg is replaced.
+PathChanged=%h/Pictures/Wallpapers/current_wallpaper.jpg
+Unit=matugen-refresh.service
+
+[Install]
+WantedBy=default.target
